@@ -25,3 +25,113 @@ On the color coding, red text flags a misconfiguration or a special permission w
 
 For documentation I captured the initial banner and a mid scan screenshot showing a mix of red, yellow, and green output, and I saved the full session output to [winpeas_output_collin.txt](https://github.com/CollinClair/sec335-Eth-Hack/blob/main/winpeas_output_collin.txt) using output redirection so I would have a complete record of everything the scan produced.
 This run ran for approximately 30 minutes before freezing during the group and privileges information section, which typically completes quickly. I believe this is because of the VM's limited resources causing the process to hang rather than this being an especially slow check. I stopped the process and relied on the output captured up to that point.
+
+Task 2: Setup Vulnerable VM
+
+To run Setup-Lab.ps1, I opened an elevated PowerShell prompt and set the execution policy to bypass for the current user only, the same scoped approach I used in Task 1, rather than loosening policy machine wide.
+
+Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope CurrentUser
+
+.\Setup-Lab.ps1 -BenignServicePath "./benign-service/benign-service.exe" -ExploitPayloadPath "exploit-payload/exploit-payload.exe" -LabUser "champuser"
+
+
+
+The script configured all ten vulnerabilities successfully and saved a manifest to C:\SEC335-Lab-Manifest.json. It also provided a built-in detection command for verifying the vulnerabilities later:
+
+.\Invoke-Privesc.ps1 -Groups 'Users,Everyone,Authenticated Users' -Whoami
+
+1. Unquoted Service Path — VulnSvc
+
+This vulnerability exploits how Windows parses service executable paths that contain spaces but are not wrapped in quotes. When a path like C:\Program Files\Vulnerable Service\Vulnerable Service.exe is left unquoted, Windows tries each space-separated segment in order, first looking for C:\Program.exe, then C:\Program Files\Vulnerable.exe, before finally reaching the real file. If any writable directory sits earlier in that search order, a user can drop a malicious executable there and have it run in place of the intended service, at whatever privilege level that service runs under.
+
+To exploit, find writable folders along the unquoted path chain and place an executable matching the name Windows would try first.
+
+To fix, wrap all service executable paths in double quotes so Windows treats the full path as a single unit.
+
+Reference: https://medium.com/@SumitVerma101/windows-privilege-escalation-part-1-unquoted-service-path-c7a011a8d8ae
+
+2. AlwaysInstallElevated — HKLM + HKCU
+
+This registry-based method relies on the AlwaysInstallElevated value being set to 1 under both HKLM and HKCU installer policy keys. When both are enabled, Windows allows any user, regardless of privilege level, to install .msi packages with SYSTEM-level rights.
+
+To exploit, a user builds a malicious .msi installer using a tool like msfvenom and runs it normally, the OS elevates the installation automatically because of the registry setting.
+
+To fix, remove or disable the AlwaysInstallElevated keys in both registry hives.
+
+Reference: https://github.com/nickvourd/Windows-Local-Privilege-Escalation-Cookbook/blob/master/Notes/AlwaysInstallElevated.md
+
+3. Weak Service Permissions — WeakSvc
+
+This vulnerability comes from a service being configured so that a normal user can directly modify its configuration, including which executable it points to, without needing administrator rights.
+
+To exploit, a user can reconfigure the service's binary path directly using sc config, pointing it to their own executable, then start or restart the service to have it run at the service's privilege level.
+
+To fix, restrict service configuration permissions so only administrators or the service's dedicated account can modify it.
+
+Reference: https://github.com/nickvourd/Windows-Local-Privilege-Escalation-Cookbook/blob/master/Notes/WeakServicePermissions.md
+
+4. Weak Registry Permissions — RegSvc
+
+Similar to weak service permissions, but the weakness sits in the registry rather than the service manager itself. If the registry key controlling a service's ImagePath is writable by a normal user, that user can redirect the service to run a different executable entirely.
+
+To exploit, a user modifies the ImagePath value directly with a command like reg add, pointing it to a malicious executable, then restarts the service.
+
+To fix, lock down permissions on service registry keys so only administrators can modify them.
+
+Reference: https://github.com/nickvourd/Windows-Local-Privilege-Escalation-Cookbook/blob/master/Notes/WeakRegistryPermissions.md
+
+5. DLL Hijacking — DLLHijackSvc
+
+This method takes advantage of a service that loads a DLL from a writable directory or without specifying a fully qualified path. Because of how Windows searches for DLLs, if an attacker places a malicious DLL with the expected name earlier in the search order, the service loads the attacker's code instead of the legitimate library.
+
+To exploit, identify which DLL a vulnerable service is trying to load and from where, then place a malicious DLL with a matching name in a writable directory that the service checks before the real one.
+
+To fix, load libraries using fully qualified paths and ensure library directories are not writable by standard users.
+
+Reference: https://support.microsoft.com/en-us/servicing/os/windows/2017/01/secure-loading-of-libraries-to-prevent-dll-preloading-attacks
+
+6. Missing Service Binary — MissingBinSvc
+
+This vulnerability occurs when a service is configured to point to an executable that does not actually exist on disk. If the directory it expects the file in is writable, an attacker can simply create the missing file themselves.
+
+To exploit, place an executable at the exact path the service is already configured to look for, then start the service.
+
+To fix, verify a service's executable actually exists whenever the service is created, and lock down write access on the containing directory.
+
+7. Writable PATH Directory
+
+This vulnerability exists when a folder in the system PATH environment variable is writable by normal users. Since Windows searches PATH directories in order when resolving an executable or missing DLL, a writable folder that comes early in that order lets an attacker plant malicious files that get run in place of legitimate ones, especially if some other program or service is trying to load something that doesn't already exist.
+
+To exploit, identify a writable directory in PATH and place a malicious file there using a name that some other elevated process is already trying to load.
+
+To fix, ensure no directory listed in the system PATH is writable by standard users.
+
+Reference: https://www.praetorian.com/blog/red-team-local-privilege-escalation-writable-system-path-privilege-escalation-part-1/
+
+8. Startup Folder Permissions
+
+This vulnerability comes from weak permissions on the all-users startup folder, the directory Windows checks and runs programs from automatically whenever any user logs in. If a standard user can write to that folder, they can add a program that will execute the next time an administrator logs into the machine.
+
+To exploit, place a malicious executable in the shared startup folder and wait for a higher-privileged user to log in, at which point it runs automatically under their session.
+
+To fix, restrict write permissions on the startup folder so only administrators can add items to it.
+
+Reference: https://github.com/nickvourd/Windows-Local-Privilege-Escalation-Cookbook/blob/master/Notes/LogonAutostartExecutionStartupFolder.md
+
+9. Unattend.xml with Credentials
+
+Unattend.xml files are used during Windows setup to automate configuration steps like domain joining or account creation, and they can end up storing account passwords, sometimes in plaintext or as base64-encoded text that is trivial to decode.
+
+To exploit, locate the unattend.xml file left behind after setup and read the stored credentials directly to log in as that account.
+
+To fix, configure Windows to delete the unattend.xml file automatically after setup completes, or ensure only pre-hashed credentials are used so no plaintext password is ever written to disk.
+
+Reference: https://www.immersivelabs.com/resources/blog/the-return-of-unattend-xml-revenge-of-the-cleartext-credentials
+
+10. Vulnerable Scheduled Task — VulnScheduledTask
+
+This vulnerability mirrors the unquoted service path and weak permission issues, but applies to a scheduled task instead of a service. If a task runs with elevated privileges and either uses an unquoted path or points to an executable in a writable directory, the same substitution technique applies.
+
+To exploit, identify the task's executable path, and if it is unquoted or sits in a writable directory, place a malicious file that will run in its place the next time the task fires.
+
+To fix, ensure scheduled task paths are fully quoted and stored in directories that standard users cannot write to.
