@@ -33,6 +33,7 @@ To run Setup-Lab.ps1, I opened an elevated PowerShell prompt and set the executi
 Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope CurrentUser
 
 .\Setup-Lab.ps1 -BenignServicePath "./benign-service/benign-service.exe" -ExploitPayloadPath "exploit-payload/exploit-payload.exe" -LabUser "champuser"
+
 <img width="618" height="450" alt="Screenshot 2026-09-05 123052" src="https://github.com/user-attachments/assets/fe4520fd-d0a8-4f4a-ac54-db445477970b" />
 
 <img width="647" height="600" alt="Screenshot 2026-09-05 123134" src="https://github.com/user-attachments/assets/a37d2f30-63b4-4c76-a264-c281a3a75a34" />
