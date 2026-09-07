@@ -137,3 +137,42 @@ This vulnerability mirrors the unquoted service path and weak permission issues,
 To exploit, identify the task's executable path, and if it is unquoted or sits in a writable directory, place a malicious file that will run in its place the next time the task fires.
 
 To fix, ensure scheduled task paths are fully quoted and stored in directories that standard users cannot write to.
+
+Task 3: Vulnerability Verification
+
+WinPEAS's file and registry search phase froze both times I ran it, on Task 1 and again on this re-run, before it ever finished. I let the Task 3 run sit for over half an hour past the freeze point with no new output, then cut it and searched the partial output file for every one of the ten vulnerability names. Every search came back empty, meaning the scan froze before reaching any section that would have surfaced these findings. Because of that, I verified all ten vulnerabilities directly with individual PowerShell commands instead of relying on WinPEAS output for this task. Each of the following pairs the command I ran and what it showed with the same explanation and fix I wrote for Task 2.
+
+Vulnerability 1, Unquoted Service Path, VulnSvc
+
+I confirmed the service's path with Get-WmiObject win32_service filtered to VulnSvc, which returned C:\Program Files\Vulnerable Service\Vulnerable Service.exe with a Manual start mode. I then ran icacls against the Vulnerable Service folder itself, since the top level Program Files directory only grants read and execute to standard users. That check showed full control granted directly to a standard user account on the Vulnerable Service subfolder, meaning a writable directory sits inside the unquoted path chain before Windows ever reaches the real executable.
+
+<img width="728" height="51" alt="Screenshot 2026-09-06 152902" src="https://github.com/user-attachments/assets/284df1c9-9886-49d9-a064-f1952b39d156" />
+<img width="543" height="26" alt="Screenshot 2026-09-06 152850" src="https://github.com/user-attachments/assets/c6250707-82d2-40fc-870e-262a2c18a698" />
+
+
+This vulnerability exploits how Windows parses service executable paths that contain spaces but are not wrapped in quotes. When a path like C:\Program Files\Vulnerable Service\Vulnerable Service.exe is left unquoted, Windows tries each space separated segment in order, first looking for C:\Program.exe, then C:\Program Files\Vulnerable.exe, before finally reaching the real file. If any writable directory sits earlier in that search order, a user can drop a malicious executable there and have it run in place of the intended service, at whatever privilege level that service runs under. To exploit, find writable folders along the unquoted path chain and place an executable matching the name Windows would try first. To fix, wrap all service executable paths in double quotes so Windows treats the full path as a single unit.
+
+Reference: https://medium.com/@SumitVerma101/windows-privilege-escalation-part-1-unquoted-service-path-c7a011a8d8ae
+
+Vulnerability 2, AlwaysInstallElevated
+
+I ran Get-ItemProperty against the HKLM installer policy key and got back a confirmed value of 1. I ran the same command against the equivalent HKCU path and got no result, sinc
+
+e that key does not exist under my current user hive. Only the HKLM side is confirmed set, which is the more impactful half of this vulnerability anyway since it applies system wide rather than to a single user.
+
+<img width="734" height="146" alt="Screenshot 2026-09-06 153052" src="https://github.com/user-attachments/assets/af110dc0-7fa7-4abf-925e-37a979100c57" />
+
+This registry based method relies on the AlwaysInstallElevated value being set to 1 under both HKLM and HKCU installer policy keys. When both are enabled, Windows allows any user, regardless of privilege level, to install .msi packages with SYSTEM level rights. To exploit, a user builds a malicious .msi installer using a tool like msfvenom and runs it normally, and the OS elevates the installation automatically because of the registry setting. To fix, remove or disable the AlwaysInstallElevated keys in both registry hives.
+
+Reference: https://github.com/nickvourd/Windows-Local-Privilege-Escalation-Cookbook/blob/master/Notes/AlwaysInstallElevated.md
+
+Vulnerability 3, Weak Service Permissions, WeakSvc
+
+I ran sc.exe sdshow WeakSvc, which returned the service's security descriptor as an SDDL string. The relevant part of that string reads A;;CCLCSWLOCRRC;;;IU and A;;CCLCSWLOCRRC;;;SU. IU and SU are the well known identifiers for interactive users and service logon accounts, and the access mask attached to them includes write permission, meaning a standard logged in user can modify this service's configuration rather than just query it.
+
+<img width="722" height="116" alt="Screenshot 2026-09-06 153142" src="https://github.com/user-attachments/assets/af163a4a-b367-414a-9b94-83eebd77c6a0" />
+
+
+This vulnerability comes from a service being configured so that a normal user can directly modify its configuration, including which executable it points to, without needing administrator rights. To exploit, a user can reconfigure the service's binary path directly using sc config, pointing it to their own executable, then start or restart the service to have it run at the service's privilege level. To fix, restrict service configuration permissions so only administrators or the service's dedicated account can modify it.
+
+Reference: https://github.com/nickvourd/Windows-Local-Privilege-Escalation-Cookbook/blob/master/Notes/WeakServicePermissions.md
