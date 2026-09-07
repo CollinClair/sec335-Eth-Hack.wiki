@@ -176,3 +176,101 @@ I ran sc.exe sdshow WeakSvc, which returned the service's security descriptor as
 This vulnerability comes from a service being configured so that a normal user can directly modify its configuration, including which executable it points to, without needing administrator rights. To exploit, a user can reconfigure the service's binary path directly using sc config, pointing it to their own executable, then start or restart the service to have it run at the service's privilege level. To fix, restrict service configuration permissions so only administrators or the service's dedicated account can modify it.
 
 Reference: https://github.com/nickvourd/Windows-Local-Privilege-Escalation-Cookbook/blob/master/Notes/WeakServicePermissions.md
+
+Vulnerability 4, Weak Registry Permissions, RegSvc
+
+I ran Get-Acl against HKLM:\SYSTEM\CurrentControlSet\Services\RegSvc and the access section plainly listed Everyone Allow FullControl. That means any account on the system, not just administrators, can modify the registry key controlling this service's executable path.
+
+<img width="711" height="340" alt="Screenshot 2026-09-06 153238" src="https://github.com/user-attachments/assets/c020d2d9-0e3a-4bc6-8f66-cf293bd0cabe" />
+
+
+Similar to weak service permissions, but the weakness sits in the registry rather than the service manager itself. If the registry key controlling a service's ImagePath is writable by a normal user, that user can redirect the service to run a different executable entirely. To exploit, a user modifies the ImagePath value directly with a command like reg add, pointing it to a malicious executable, then restarts the service. To fix, lock down permissions on service registry keys so only administrators can modify them.
+
+Reference: https://github.com/nickvourd/Windows-Local-Privilege-Escalation-Cookbook/blob/master/Notes/WeakRegistryPermissions.md
+
+Vulnerability 5, DLL Hijacking, DLLHijackSvc
+
+I ran Get-WmiObject win32_service filtered to DLLHijackSvc, which confirmed the service exists and points to C:\Program Files\DLL Hijack App\hijackapp.exe. I still need to check the folder itself with icacls to confirm it is actually writable, since that is the part that proves the vulnerability rather than just confirming the service is real.
+
+<img width="722" height="93" alt="Screenshot 2026-09-06 153352" src="https://github.com/user-attachments/assets/d1acf491-4d05-4cd0-bde9-ee25073ab2de" />
+
+
+This method takes advantage of a service that loads a DLL from a writable directory or without specifying a fully qualified path. Because of how Windows searches for DLLs, if an attacker places a malicious DLL with the expected name earlier in the search order, the service loads the attacker's code instead of the legitimate library. To exploit, identify which DLL a vulnerable service is trying to load and from where, then place a malicious DLL with a matching name in a writable directory that the service checks before the real one. To fix, load libraries using fully qualified paths and ensure library directories are not writable by standard users.
+
+Reference: https://support.microsoft.com/en-us/servicing/os/windows/2017/01/secure-loading-of-libraries-to-prevent-dll-preloading-attacks
+
+Vulnerability 6, Missing Service Binary, MissingBinSvc
+
+I ran Get-WmiObject win32_service filtered to MissingBinSvc, which confirmed the service exists and points to C:\Program Files\Missing App\missing.exe. 
+
+<img width="725" height="80" alt="Screenshot 2026-09-06 153652" src="https://github.com/user-attachments/assets/b13b1616-60c5-4226-9fd6-f83527dd8c95" />
+
+
+This vulnerability occurs when a service is configured to point to an executable that does not actually exist on disk. If the directory it expects the file in is writable, an attacker can simply create the missing file themselves. To exploit, place an executable at the exact path the service is already configured to look for, then start the service. To fix, verify a service's executable actually exists whenever the service is created, and lock down write access on the containing directory.
+
+Vulnerability 7, Writable PATH Directory
+
+I ran icacls against every folder listed in $env:PATH and found one, named Common PATH, carrying full control granted to Everyone. I later demonstrated this live during Task 4 by copying a working payload into that folder under an unrelated sounding name and invoking it directly, which produced a working Meterpreter session, confirming that any file dropped into that folder actually executes when called.
+<img width="720" height="593" alt="Screenshot 2026-09-06 153942" src="https://github.com/user-attachments/assets/a2aecdde-c1cd-4d2b-83cb-3e143fc0bc2e" />
+
+
+This vulnerability exists when a folder in the system PATH environment variable is writable by normal users. Since Windows searches PATH directories in order when resolving an executable or missing DLL, a writable folder that comes early in that order lets an attacker plant malicious files that get run in place of legitimate ones, especially if some other program or service is trying to load something that does not already exist. To exploit, identify a writable directory in PATH and place a malicious file there using a name that some other elevated process is already trying to load. To fix, ensure no directory listed in the system PATH is writable by standard users.
+
+Reference: https://www.praetorian.com/blog/red-team-local-privilege-escalation-writable-system-path-privilege-escalation-part-1/
+
+Vulnerability 8, Startup Folder Permissions
+
+I ran icacls against C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp and the result showed Everyone granted write access on the folder, alongside similar write access for the general Users group. That confirms any standard user on the system can drop a file into the shared startup folder that Windows checks and runs from automatically at every login.
+
+<img width="717" height="180" alt="Screenshot 2026-09-06 154358" src="https://github.com/user-attachments/assets/e29e946c-5000-4a3d-abf9-a7fbdd972da8" />
+
+
+
+This vulnerability comes from weak permissions on the all users startup folder, the directory Windows checks and runs programs from automatically whenever any user logs in. If a standard user can write to that folder, they can add a program that will execute the next time an administrator logs into the machine. To exploit, place a malicious executable in the shared startup folder and wait for a higher privileged user to log in, at which point it runs automatically under their session. To fix, restrict write permissions on the startup folder so only administrators can add items to it.
+
+Reference: https://github.com/nickvourd/Windows-Local-Privilege-Escalation-Cookbook/blob/master/Notes/LogonAutostartExecutionStartupFolder.md
+
+Vulnerability 9, Unattend.xml with Credentials
+
+I ran Get-Content pointed at C:\Windows\Panther\Unattend\Unattended.xml and the file was still present on the system with credentials stored inside it in plaintext. The file contained an autologon password under the specialize pass and a separate local administrator password under the oobeSystem pass, both stored with PlainText set to true rather than encoded or hashed in any way.
+
+<img width="716" height="584" alt="Screenshot 2026-09-06 154424" src="https://github.com/user-attachments/assets/37d5614f-1c6b-4b33-ad78-92ec1934e304" />
+
+
+Unattend.xml files are used during Windows setup to automate configuration steps like domain joining or account creation, and they can end up storing account passwords, sometimes in plaintext or as base64 encoded text that is trivial to decode. To exploit, locate the unattend.xml file left behind after setup and read the stored credentials directly to log in as that account. To fix, configure Windows to delete the unattend.xml file automatically after setup completes, or ensure only pre hashed credentials are used so no plaintext password is ever written to disk.
+
+Reference: https://www.immersivelabs.com/resources/blog/the-return-of-unattend-xml-revenge-of-the-cleartext-credentials
+
+Vulnerability 10, Vulnerable Scheduled Task, VulnScheduledTask
+
+The setup manifest referenced a supporting file at C:\Program Files\Scheduled Task\taskrunner.exe, but Get-ScheduledTask, schtasks, icacls, and Test-Path all confirmed that neither the scheduled task itself, the folder, nor the file were ever actually created on the system. Setup-Lab.ps1 reported success for all ten vulnerabilities, but this one did not take effect. I saw this identical failure pattern again in Task 4 with WeakSvc, where a service that clearly existed minutes earlier had deregistered itself by the time I tried to trigger it, so this appears to be a genuine bug in the lab kit's setup script rather than an error on my part.
+
+<img width="710" height="255" alt="Screenshot 2026-09-06 154546" src="https://github.com/user-attachments/assets/7ef5c7e3-92f4-4129-8392-dce62963d43c" />
+
+
+This vulnerability mirrors the unquoted service path and weak permission issues, but applies to a scheduled task instead of a service. If a task runs with elevated privileges and either uses an unquoted path or points to an executable in a writable directory, the same substitution technique applies. To exploit, identify the task's executable path, and if it is unquoted or sits in a writable directory, place a malicious file that will run in its place the next time the task fires. To fix, ensure scheduled task paths are fully quoted and stored in directories that standard users cannot write to.
+
+Task 4: Exploitation
+
+The vulnerability I actually escalated to SYSTEM was RegSvc, exploiting the weak registry permission documented in Task 3. Here is the full process from start to finish.
+
+I began by confirming my starting privilege level. Running whoami from a standard PowerShell prompt returned champuser, establishing that I was operating as a normal, non elevated user with no special rights on the machine.
+
+On Kali, I built a Meterpreter payload with msfvenom, targeting windows/meterpreter/reverse_tcp against my Kali IP on port 4444. RegSvc runs as a Windows service, and a service invoked through the Service Control Manager needs a payload built in exe service format rather than a plain exe, since a plain exe launched that way exits immediately without ever attempting its callback. I ran msfvenom with the exe service output format specifically for this reason, producing a payload sized differently from a plain exe build of the same payload, since the service wrapper adds its own overhead.
+
+I transferred that payload from Kali to the Windows VM using a Python web server on Kali serving the file over HTTP, then pulling it down on Windows with curl.exe into my Downloads folder. I confirmed the transfer landed correctly by checking the file size on Windows matched what msfvenom reported on Kali.
+
+On Kali, I started a listener using the multi handler module, setting the payload to match what I built, LHOST to my Kali IP, and LPORT to 4444. One important setting here, exploit -j normally closes the listener the moment it catches a single session, so I added set ExitOnSession false before starting it, which keeps the listener open to catch a session even after triggering the same or a different vulnerability more than once in the same working session. I confirmed the listener was actually running with the jobs command before touching anything on Windows.
+
+Back on the registry side, Task 3 already established that HKLM:\SYSTEM\CurrentControlSet\Services\RegSvc had Everyone granted Allow FullControl, meaning any account on the system, including my own unprivileged champuser account, could modify the registry key controlling this service's executable path. I exploited that directly by running Set-ItemProperty against that same registry path, setting its ImagePath value to point at the exe service payload I had just transferred, in place of whatever the service's legitimate binary path had been.
+
+With the registry redirected, I triggered the service using sc.exe start RegSvc. This tells the Service Control Manager to launch RegSvc, and because I had just repointed its ImagePath, Windows launched my payload instead of the real service binary, running it under whatever account context the service itself runs as rather than under champuser.
+
+On Kali, watching the same listener I had already confirmed was active, a new Meterpreter session opened immediately after triggering the service. I interacted with that session using sessions -i followed by the session number Metasploit assigned, then ran getuid inside the session. It returned NT AUTHORITY\SYSTEM.
+
+That confirmed the full escalation. I started the entire sequence as champuser, a standard account with no elevated rights, and ended it with a Meterpreter session running as SYSTEM, the highest privilege level on the machine, entirely because a registry key that should have been locked down to administrators was left writable by anyone.
+
+<img width="1456" height="819" alt="Task 4 Screenshot 1" src="https://github.com/user-attachments/assets/79ff7d83-244c-4607-9a40-d1473870f9b0" />
+<img width="1456" height="819" alt="Task 4 Screenshot 2" src="https://github.com/user-attachments/assets/040bce6e-f7a8-44f5-b12d-5d0562a58b58" />
+
+<img width="1456" height="819" alt="Task 4 Screenshot 3" src="https://github.com/user-attachments/assets/9277248e-192e-47d0-a0d6-18c282e2c559" />
