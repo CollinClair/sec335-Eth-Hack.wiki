@@ -21,11 +21,11 @@ For Task 1, I read through both the ACSC advisory and the NSA and CISA joint gui
 ## Questions to Answer
 
 **Which LOLBin appears in both advisories?**
-ntdsutil.exe is the strongest answer here, it shows up explicitly in the ACSC advisory dumping ntds.dit off a shadow copy, and public writeups of the NSA/CISA joint guidance call it out again specifically for detection guidance, alongside psexec.exe. I still need to confirm this directly once I get into the joint guidance PDF myself rather than relying on secondhand summaries of it.
-
+ntdsutil.exe. The ACSC advisory documents it directly, used to dump ntds.dit and the SYSTEM registry hive off a shadow copy for offline password cracking. The NSA/CISA joint guidance singles it out again specifically for detection guidance, which is the strongest signal that it's the binary both agencies consider worth flagging across separate publications.
 **Why do state-sponsored actors prefer LOLBins over custom malware?**
 Because they're already trusted. Every one of these binaries ships with Windows and is signed by Microsoft, so they don't trip application allowlisting and most AV/EDR products won't flag their execution the way they would a dropped third party exe. On top of that, custom malware can be reverse engineered, signatured, and burned after one detection, whereas a LOLBin command just looks like normal sysadmin activity unless a defender already knows exactly what pattern to hunt for. The ACSC advisory says this outright, that the technique lets the actor blend in with normal Windows system and network activities and limits what shows up in default logging.
 
 **What is the "living off the land" naming convention based on?**
 It's a survivalist term originally, using only what's already available in an environment rather than bringing in outside resources. Applied to this attack style, it means the actor never has to bring their own tools onto the box, everything they need to recon, escalate, and exfiltrate is already sitting there as a native Windows binary.
+
 
