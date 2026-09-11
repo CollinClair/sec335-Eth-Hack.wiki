@@ -17,3 +17,15 @@ For Task 1, I read through both the ACSC advisory and the NSA and CISA joint gui
 | wevtutil.exe | Queries/exports/clears event logs | `wevtutil qe security` pulls specific event IDs like 4624 straight from the CLI, skips Event Viewer entirely and is quieter about it. | T1070.001 |
 | wmic.exe | CLI for Windows Management Instrumentation | Pulled drive info directly, but also used to launch ntdsutil indirectly through `process call create`, so ntdsutil.exe itself never shows up running on its own. | T1047 |
 | xcopy.exe | Copies files/directories | `xcopy C:\windows\temp\hp d:\`, just staging files somewhere else before exfil, nothing complicated. | T1570 |
+
+## Questions to Answer
+
+**Which LOLBin appears in both advisories?**
+ntdsutil.exe is the strongest answer here, it shows up explicitly in the ACSC advisory dumping ntds.dit off a shadow copy, and public writeups of the NSA/CISA joint guidance call it out again specifically for detection guidance, alongside psexec.exe. I still need to confirm this directly once I get into the joint guidance PDF myself rather than relying on secondhand summaries of it.
+
+**Why do state-sponsored actors prefer LOLBins over custom malware?**
+Because they're already trusted. Every one of these binaries ships with Windows and is signed by Microsoft, so they don't trip application allowlisting and most AV/EDR products won't flag their execution the way they would a dropped third party exe. On top of that, custom malware can be reverse engineered, signatured, and burned after one detection, whereas a LOLBin command just looks like normal sysadmin activity unless a defender already knows exactly what pattern to hunt for. The ACSC advisory says this outright, that the technique lets the actor blend in with normal Windows system and network activities and limits what shows up in default logging.
+
+**What is the "living off the land" naming convention based on?**
+It's a survivalist term originally, using only what's already available in an environment rather than bringing in outside resources. Applied to this attack style, it means the actor never has to bring their own tools onto the box, everything they need to recon, escalate, and exfiltrate is already sitting there as a native Windows binary.
+
