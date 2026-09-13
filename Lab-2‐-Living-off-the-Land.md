@@ -153,7 +153,7 @@ BITS, Background Intelligent Transfer Service, is the same mechanism Windows Upd
 
 **Screenshot:** *<img width="973" height="744" alt="Screenshot 2026-09-13 103216" src="https://github.com/user-attachments/assets/556de6a0-1558-4496-9e71-f812634230d1" />*
 
-**Why This Technique Evades Detection:*<img width="973" height="744" alt="Screenshot 2026-09-13 103216" src="https://github.com/user-attachments/assets/8550377d-003f-4193-8d51-fa4efc436602" />*
+**Why This Technique Evades Detection:
 rundll32.exe's entire legitimate purpose is calling exported functions out of DLL files, so any process monitoring tool sees exactly what it expects to see, a signed Microsoft binary calling a function in another signed Microsoft DLL. In this demo I called Control_RunDLL out of shell32.dll, which opened the Control Panel, a completely benign result, but the same mechanism lets an attacker point rundll32 at a malicious DLL's exported function instead, with no separate executable ever touching disk and no process name other than rundll32.exe showing up in a process list. Because that process name is common and constantly running for legitimate reasons across a normal Windows environment, defenders can't just alert on "rundll32 executed" without massive false positive noise, they have to dig into which DLL and which specific exported function was called, information that's easy to overlook in a busy environment or not logged in detail at all by default.
 
 
