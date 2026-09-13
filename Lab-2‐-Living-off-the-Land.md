@@ -206,3 +206,17 @@ wevtutil is the built-in Windows utility for querying, exporting, and clearing e
 
 **MITRE ATT&CK:** T1070.001 (Indicator Removal: Clear Windows Event Logs)
 
+## Task 3: Execution, Download, and Defense Evasion LOLBin Execution
+
+For this task I selected LOLBins used for file download, code execution without writing to disk, and defense evasion, working from the same two advisories as Task 1. Before running anything I created a C:\temp folder to keep every test contained, and cleaned up the folder after each demo. My first attempt used certutil for the download demo, but that got blocked outright by Windows Defender's Attack Surface Reduction rules, a real and expected result given how well documented certutil-as-a-downloader is at this point, so I swapped that binary out rather than weaken the demo by disabling protections on the VM. I also swapped out an initial mshta attempt and a regsvr32 scriptlet attempt after running into repeated console quoting and line-wrap issues rather than any actual security block. For each binary I actually executed, I documented the exact command, a screenshot of my own output, an explanation of why the technique evades typical detection, and the matching MITRE ATT&CK technique ID. One result, wevtutil's log-clearing command, turned out to generate its own detection event in the process of trying to erase evidence, which ended up being one of the more interesting findings of the task.
+
+## Questions to Answer
+
+**Which LOLBin can download files without triggering typical firewall alerts?**
+bitsadmin.exe. BITS is the same background transfer mechanism Windows Update itself relies on, so traffic generated through a BITS job blends into a category of activity most firewalls and network monitoring tools are configured to allow by default, rather than flagging as an unrecognized process reaching out to the internet.
+
+**How can regsvr32.exe execute code without writing files to disk?**
+Through the technique known as Squiblydoo. Regsvr32's /i flag combined with scrobj.dll lets it register and immediately execute a COM scriptlet pulled from a URL or file path, entirely in memory through the scripting engine, rather than dropping a traditional executable anywhere on disk. Since regsvr32.exe's normal job is registering DLLs, the execution looks like routine DLL registration activity rather than script execution, which is what let this bypass application allowlisting tools like AppLocker for years before it became widely documented.
+
+**Why is msbuild.exe dangerous in environments with .NET installed?**
+Because it's a signed, trusted build tool that ships with the .NET Framework on huge numbers of enterprise machines, and it can execute inline C# code or shell commands embedded directly inside an XML project file as part of a normal build process. My own test confirmed this, a simple Exec task inside a .csproj file ran a shell command and wrote output to disk with zero errors and zero warnings. Because application allowlisting policies often categorize MSBuild as a build tool rather than a scripting engine, it frequently isn't blocked the way PowerShell or cscript would be, even though it can achieve the exact same code execution result.
