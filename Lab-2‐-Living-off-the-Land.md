@@ -220,3 +220,60 @@ Through the technique known as Squiblydoo. Regsvr32's /i flag combined with scro
 
 **Why is msbuild.exe dangerous in environments with .NET installed?**
 Because it's a signed, trusted build tool that ships with the .NET Framework on huge numbers of enterprise machines, and it can execute inline C# code or shell commands embedded directly inside an XML project file as part of a normal build process. My own test confirmed this, a simple Exec task inside a .csproj file ran a shell command and wrote output to disk with zero errors and zero warnings. Because application allowlisting policies often categorize MSBuild as a build tool rather than a scripting engine, it frequently isn't blocked the way PowerShell or cscript would be, even though it can achieve the exact same code execution result.
+
+
+## Task 4, Part A: Sysmon Detection
+
+I installed Sysmon using the standalone Sysinternals download and configured it with the SwiftOnSecurity sysmonconfig-export.xml ruleset, which installed cleanly with schema version 4.91 validated against the config on the first attempt. With Sysmon running, I re-executed 5 of my previously documented LOLBins, wevtutil, bitsadmin, tasklist, net localgroup administrators, and rundll32, then queried the Sysmon Operational log filtered to Event ID 1, Process Create, to confirm each one generated a matching detection event.
+
+**Screenshot 1:** *<img width="905" height="736" alt="Screenshot 2026-09-13 113524" src="https://github.com/user-attachments/assets/c602bbe0-9354-49a5-9a94-878ca957faea" />*
+
+**Screenshot 2:** *<img width="904" height="719" alt="Screenshot 2026-09-13 113532" src="https://github.com/user-attachments/assets/c156a4d9-9680-4c2d-bd01-5834ce12cb78" />*
+
+**Screenshot 3:** *<img width="904" height="715" alt="Screenshot 2026-09-13 113538" src="https://github.com/user-attachments/assets/ef71d644-ccd0-4d40-abe0-1a8aa6fbe59e" />*
+
+
+
+Every entry Sysmon captured included far more than a bare process name. Each event logged the full command line exactly as executed, the file hashes (MD5, SHA256, and IMPHASH) of the binary that ran, the user and logon context, and critically, the ParentProcessGuid and ParentImage fields showing what actually launched each LOLBin. In my case, both wevtutil.exe and bitsadmin.exe show powershell.exe as the parent process, which is a meaningful detection signal on its own, a defender seeing a native admin tool spawned directly from an interactive PowerShell session, rather than from Explorer or a scheduled task, gets a strong hint that this wasn't routine user activity. This is exactly the kind of visibility the LOLBin techniques in Tasks 2 and 3 rely on defenders not having, default Windows auditing rarely captures this level of command-line and parent-process detail, which is why Sysmon with a tuned configuration like SwiftOnSecurity's closes a real gap rather than just adding noise.
+
+## Task 4, Part B: Threat Intelligence Report
+
+# Living Off the Land Binaries: Threat Intelligence Report
+
+## Executive Summary
+
+Living Off the Land Binaries, or LOLBins, are legitimate, signed Windows executables that ship as part of the operating system but can be repurposed by threat actors to carry out malicious activity without introducing custom malware onto a target system. Because these binaries are trusted by default, signed by Microsoft, and present on nearly every Windows install, their abuse blends in with routine administrative activity and frequently evades both signature-based antivirus detection and naive application allowlisting policies. This technique has been documented at scale in real-world intrusions, most notably by Volt Typhoon, a PRC state-sponsored threat group that used LOLBins extensively to compromise and maintain long-term, low-visibility access inside US critical infrastructure networks. The ACSC and NSA/CISA jointly published advisories on this activity, both of which informed the research and hands-on execution documented in this report. LOLBin abuse spans nearly every phase of an intrusion, from initial discovery and credential access through lateral movement, execution, and anti-forensic log tampering, which is why detecting and mitigating it requires visibility well beyond what default Windows logging provides.
+
+## LOLBIN Documentation
+
+The following table catalogs 15 LOLBins identified directly from the ACSC advisory, each mapped to its legitimate function, its documented abuse method, and the corresponding MITRE ATT&CK technique.
+
+| Binary | Legitimate Purpose | Abuse Method | MITRE ATT&CK ID |
+|---|---|---|---|
+| certutil.exe | Manages certificates and CA data on Windows | Used for encoding, decoding, or downloading files, since it is Microsoft-signed and most AV won't flag it. | T1105 |
+| dnscmd.exe | Manages DNS records and zones | Used to enumerate DNS records and zones to map internal infrastructure. | T1018 |
+| ldifde.exe | Exports/imports AD data in LDAP format | Used to export directory subtree data to a flat file for offline review. | T1087.002 |
+| makecab.exe | Compresses files into cabinet archives | Used to compress staged data before exfiltration. | T1560.001 |
+| net.exe | User/group/share management | Used to enumerate local and domain group membership, including administrators. | T1069.001 / T1069.002 |
+| netsh.exe | Configures interfaces, firewall, routing | Used to create a port proxy rule, bypassing the firewall at the OS level. | T1090 |
+| nltest.exe | Diagnoses DC and domain trust issues | Used to map domain trusts for lateral pivoting. | T1482 |
+| ntdsutil.exe | Maintains the AD database | Used to dump ntds.dit and the SYSTEM hive from a shadow copy for offline password cracking. | T1003.003 |
+| PowerShell.exe | Built-in scripting/automation shell | Used to review logon events, and to run encoded commands that obscure the true payload from command-line logging. | T1059.001 / T1027 |
+| reg.exe | Reads/writes the registry | Used to dump SAM and SYSTEM hives, and to check for stored credential material such as OpenSSH agent keys. | T1003.002 / T1552.004 |
+| systeminfo.exe | Displays local machine configuration | Used for baseline recon of OS build, patch level, and hardware. | T1082 |
+| tasklist.exe | Lists running processes | Used to check what is running, including AV or EDR processes. | T1057 |
+| wevtutil.exe | Queries/exports/clears event logs | Used to query specific event IDs directly, and to clear the Security log as anti-forensics. | T1070.001 |
+| wmic.exe | CLI for Windows Management Instrumentation | Used for service and drive enumeration, and to launch other LOLBins indirectly. | T1047 / T1007 |
+| xcopy.exe | Copies files/directories | Used to stage files at a secondary location before exfiltration. | T1570 |
+
+## Execution Evidence
+
+Across Tasks 2 and 3, I executed 14 LOLBins on an isolated Windows 10 VM and documented the exact command, my own captured output, and the corresponding ATT&CK mapping for each. Task 2 focused on discovery and reconnaissance, covering systeminfo, ipconfig, net, tasklist, nltest, reg, and wmic, and surfaced a genuinely useful inconsistency between systeminfo and ipconfig regarding whether the host was domain joined, which net group /dom and nltest /domain_trusts later resolved by returning domain connectivity errors, themselves a legitimate recon result for an attacker. Task 3 focused on execution, download, and defense evasion, covering bitsadmin, rundll32, msbuild, forfiles, PowerShell with an encoded command, and wevtutil's log-clearing capability. One notable result came from an initial certutil download attempt, which Windows Defender's Attack Surface Reduction rules blocked outright, itself a valid demonstration that hardened endpoint protection can defeat even a well-documented technique. Another came from the wevtutil log-clearing test, which generated its own Event ID 1102 LogFileCleared entry, showing that the act of covering tracks can itself become a detection signal.
+
+## Detection Recommendations
+
+Default Windows auditing does not reliably capture the command-line arguments or parent-process context needed to distinguish LOLBin abuse from routine administrative activity, which is why Sysmon deployment with a maintained configuration such as SwiftOnSecurity's ruleset is a foundational recommendation. Sysmon Event ID 1, Process Create, should be the primary detection point, since it logs the full command line, the parent process image, and file hashes for every process launched, which is exactly what let me observe that both wevtutil.exe and bitsadmin.exe in my own testing were spawned from an interactive PowerShell session rather than a scheduled task or Explorer, a strong contextual signal on its own. Windows Event ID 4688 (Process Creation) with command-line auditing enabled through Group Policy provides a native fallback where Sysmon cannot be deployed. Event ID 1102 (Security Log Cleared) and Sysmon Event ID 1 entries specifically for wevtutil.exe with a "cl" argument should be treated as high-priority alerts, since legitimate log clearing is rare and this exact pattern showed up in my own testing as an immediate, specific signal. PowerShell Script Block Logging (Event ID 4104) should be enabled to counter the obfuscation benefit of -EncodedCommand, since it logs the decoded script content regardless of how the command line itself was obscured. Network detection should include monitoring for BITS job creation events (Event ID 3 and related BITS-Client operational log entries) given how easily BITS traffic blends into expected Windows Update activity.
+
+## Mitigation Recommendations
+
+Application allowlisting through Windows Defender Application Control or AppLocker should restrict which LOLBins are permitted to execute in contexts outside legitimate administrative use, particularly binaries like regsvr32.exe, mshta.exe, and msbuild.exe that have narrow legitimate use cases for most end users but broad execution capability. Attack Surface Reduction rules, which directly blocked my own certutil download attempt during testing, should be enabled broadly rather than selectively, since ASR rules specifically target well-documented LOLBin abuse patterns like certutil-based downloads and Office-spawned child processes. Least-privilege access controls should limit which accounts can run tools like ntdsutil.exe or access the Security event log's clear function, since both require elevated context that should be tightly scoped and monitored. Centralized, tamper-resistant log forwarding, sending Sysmon and Windows Event Logs to a separate SIEM in near real time, mitigates the anti-forensic value of local log clearing entirely, since the evidence already exists off the host before an attacker can act. Regular patching and disabling of unused legitimate tools, such as removing or restricting PsExec-style remote execution utilities where they are not operationally required, reduces the overall attack surface these techniques depend on. The clear trade-off, discussed further below, is that aggressive blocking of these binaries risks breaking legitimate administrative workflows, so any allowlisting policy should be piloted against real administrative usage before broad enforcement.
