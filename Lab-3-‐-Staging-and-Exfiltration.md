@@ -5,21 +5,37 @@ Enumeration Output Files
 I ran all enumeration commands as champuser on the win10-collin.clair VM, redirecting each command's output to a numbered text file in C:\temp. The output files are linked below via GitHub.
 
 1_whoami.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/1_whoami.txt
+
 2_tasklist.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/2_tasklist.txt
+
 3_netstat.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/3_netstat.txt
+
 4_services.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/4_services.txt
+
 5_users.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/5_users.txt
+
 6_groups.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/6_groups.txt
+
 7_admins.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/7_admins.txt
+
 8_ipconfig.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/8_ipconfig.txt
+
 9_firewall.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/9_firewall.txt
+
 10_arp.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/10_arp.txt
+
 11_sessions.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/11_sessions.txt
+
 12_systeminfo.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/12_systeminfo.txt
+
 13_qwinsta.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/13_qwinsta.txt
+
 14_patches.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/14_patches.txt
+
 15_reg_services.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/15_reg_services.txt
+
 16_schtasks.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/16_schtasks.txt
+
 17_shares.txt: https://github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/17_shares.txt
 
 Enumeration Script
