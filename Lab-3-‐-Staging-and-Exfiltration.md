@@ -1,0 +1,66 @@
+Task 1 covers host enumeration using LOLBins, compression of output files using three different tools, and documentation of five additional enumeration commands beyond the twelve required.
+
+Enumeration Output Files
+
+I ran all enumeration commands as champuser on the win10-collin.clair VM, redirecting each command's output to a numbered text file in C:\temp. The output files are linked below via GitHub.
+
+1_whoami.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/1_whoami.txt
+2_tasklist.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/2_tasklist.txt
+3_netstat.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/3_netstat.txt
+4_services.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/4_services.txt
+5_users.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/5_users.txt
+6_groups.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/6_groups.txt
+7_admins.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/7_admins.txt
+8_ipconfig.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/8_ipconfig.txt
+9_firewall.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/9_firewall.txt
+10_arp.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/10_arp.txt
+11_sessions.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/11_sessions.txt
+12_systeminfo.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/12_systeminfo.txt
+13_qwinsta.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/13_qwinsta.txt
+14_patches.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/14_patches.txt
+15_reg_services.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/15_reg_services.txt
+16_schtasks.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/16_schtasks.txt
+17_shares.txt: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/17_shares.txt
+
+Enumeration Script
+
+I saved all commands to a single batch script at C:\temp\sysenum.bat so the full enumeration sequence can be re-run with one command.
+
+sysenum.bat: github.com/CollinClair/sec335-Eth-Hack/blob/main/Lab3/enumeration/sysenum.bat
+
+Note on net session: Command 11 returned no results on this machine because it is a standalone workgroup machine with no active inbound SMB connections. This is expected behavior. On a domain-joined file server this command would display every user currently accessing shared folders over SMB.
+
+Five Additional LOLBin Commands
+
+The first additional command is qwinsta. I ran it with no additional flags. It lists all active interactive and Remote Desktop sessions on the machine, showing the session name, the logged-in username, the session ID, and the current state. An attacker wants this information to know whether another user is currently active on the machine before doing something noisy like creating files, modifying the registry, or establishing a reverse shell. Triggering alerts while an admin is actively watching their screen is a significant operational risk.
+
+The second is wmic qfe list. The qfe flag stands for Quick Fix Engineering, which is Microsoft's term for patches. This command outputs every installed Windows patch by KB number along with the date it was installed. An attacker cross-references this list against the National Vulnerability Database to identify which published CVEs have not been patched on this machine. This directly informs which exploits are likely to work without needing to run a noisy vulnerability scanner.
+
+The third is reg query with the path HKLM\SYSTEM\CurrentControlSet\Services. This queries the Windows registry directly for every registered service, including ones that are currently stopped and therefore invisible to net start. An attacker reads the ImagePath value for each service to find ones that point to a file path that is writable by a low-privileged user. A writable service binary is a classic privilege escalation vector, which I demonstrated in Lab 1 with the RegSvc vulnerability.
+
+The fourth is schtasks /query /fo LIST /v. The /query flag lists all scheduled tasks, /fo LIST formats the output as a readable list rather than a table, and /v enables verbose output which includes the account each task runs under and the full file path it executes. An attacker looks for tasks running as SYSTEM that reference a script or executable in a writable directory. Replacing that file gives code execution under SYSTEM the next time the task fires.
+
+The fifth is net share. This lists all shared folders on the machine including hidden administrative shares like C$ and ADMIN$. An attacker maps these to understand where sensitive files might be accessible across the network without needing to browse the filesystem manually. It also reveals whether this machine is acting as a file server, which makes it a higher-value target for lateral movement.
+
+Compression
+
+I compressed all 17 enumeration output files using three different tools to compare their output formats and compression ratios.
+
+For 7-Zip I downloaded the standalone 7zr.exe binary and ran it from C:\temp. It created archive_7z.7z at 20129 bytes. 7-Zip uses the LZMA compression algorithm which is slower than other methods but produces the smallest output.
+
+<img width="505" height="282" alt="Screenshot 2026-09-19 105333" src="https://github.com/user-attachments/assets/9871dea8-53c6-47c6-bdef-84336b077524" />
+
+
+For PowerShell I used the native Compress-Archive cmdlet which creates a standard .zip file using the .NET Deflate algorithm. It produced archive_ps.zip at 32050 bytes. PowerShell gave no output on success and returned silently to the prompt, which is normal behavior. I verified the file existed with ls.
+Compress-Archive gives no terminal output on success so no screenshot is available, however the archive is confirmed to exist in the ls archive* comparison screenshot below.
+
+
+For tar I used the native Windows tar.exe binary built into Windows 10. I used the -czvf flags where c creates a new archive, z compresses it with gzip, v prints each filename as it is added, and f specifies the output filename. It produced archive_tar.tar.gz at 20819 bytes and printed all 17 filenames to the terminal as it ran.
+
+<img width="438" height="287" alt="Screenshot 2026-09-19 105530" src="https://github.com/user-attachments/assets/b1dd5ab4-b85b-4a4d-9e5b-4071055f9aef" />
+
+
+
+The compression size comparison shows archive_7z.7z was smallest at 20129 bytes, archive_tar.tar.gz was close behind at 20819 bytes, and archive_ps.zip was largest at 32050 bytes. 7-Zip produced the best compression ratio because LZMA is a more aggressive algorithm than gzip or Deflate. PowerShell zip was the easiest to use because it is built into PowerShell with no download required and uses a simple cmdlet syntax.
+
+<img width="1540" height="784" alt="preview" src="https://github.com/user-attachments/assets/217346c2-786c-49af-ba48-e69bb5421ca2" />
