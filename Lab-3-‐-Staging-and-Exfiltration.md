@@ -118,3 +118,25 @@ I then verified all three files arrived on Kali with correct sizes matching the 
 
 The sizes match exactly: archive_7z.7z at 20129 bytes, archive_ps.zip at 32050 bytes, and archive_tar.tar.gz at 29819 bytes.
 
+
+Task 3: Archive Decompression and Verification
+
+Task 3 covers decompressing each of the three archives on the Kali C2 server and verifying that the file contents match the originals from the Windows VM.
+
+I created a separate destination folder for each archive to keep the extracted files organized, then decompressed all three using their respective tools.
+
+For the 7z archive I used the 7z x command with the -o flag to specify the output directory. It extracted 17 files totaling 632830 bytes and reported "Everything is Ok."
+
+For the zip archive I used unzip with the -d flag to specify the destination folder. It extracted all 17 files successfully.
+
+For the tar archive I used tar with the -xzvf flags where x extracts, z decompresses with gzip, v prints each filename as it is extracted, and f specifies the input file. The -C flag directed output to the destination folder.
+
+After each extraction I ran ls to confirm the files were present and cat on 1_whoami.txt to verify the contents were readable and matched the original output from the Windows VM.
+
+A video showing each decompression command running, the extracted file listings, and one file opened and verified from each archive is linked below.
+
+https://drive.google.com/file/d/1T3_W6PILd3PxXY15qW7Xb98OjXepv3Xw/view?usp=drive_link
+
+Compression format answers
+
+The smallest archive was archive_7z.7z at 20129 bytes, produced by 7-Zip using the LZMA algorithm. The easiest tool to use was PowerShell's Compress-Archive because it is built into PowerShell with no download required and uses a single cmdlet with simple syntax.
