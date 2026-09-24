@@ -135,8 +135,7 @@ After each extraction I ran ls to confirm the files were present and cat on 1_wh
 
 A video showing each decompression command running, the extracted file listings, and one file opened and verified from each archive is linked below.
 
-https://drive.google.com/file/d/1T3_W6PILd3PxXY15qW7Xb98OjXepv3Xw/view?usp=drive_link
-
+https://drive.google.com/file/d/18ia893O6xvg5-gkoWq0F0_0u0BmTrvOr/view?usp=sharing
 Compression format answers
 
 The smallest archive was archive_7z.7z at 20129 bytes, produced by 7-Zip using the LZMA algorithm. The easiest tool to use was PowerShell's Compress-Archive because it is built into PowerShell with no download required and uses a single cmdlet with simple syntax.
@@ -147,8 +146,8 @@ For Task 4 I exfiltrated data using two non-standard protocols: SMTP and HTTP. B
 
 For SMTP exfiltration I used Postfix running on Kali as a mail server and sent archive_ps.zip as an email attachment from the Windows VM using PowerShell's Send-MailMessage cmdlet addressed to [root@lab.test](mailto:root@lab.test) on port 25. On the Kali side I used munpack to extract the attachment directly from the mbox file at /var/mail/root. Note that the mailbox contained a prior test email at the start of the recording, which is visible briefly before the new message arrives. I then unzipped the recovered archive and confirmed one file was readable. SMTP is a useful exfiltration channel because mail traffic on port 25 is commonly allowed through firewalls and the file content is hidden inside the email body as base64.
 
-https://drive.google.com/file/d/1RAoPLCp9zL8lNs2mJKWBYvdS2XDBhRVM/view?usp=drive_link
+https://drive.google.com/file/d/1skgJj5e0E4TyqBsNlp4NPGXI07Tii1JH/view?usp=sharing
 
 For HTTP exfiltration I ran a Python uploadserver on Kali on port 8888 and used curl.exe on the Windows VM to POST archive_ps.zip directly to the upload endpoint. Kali logged the incoming upload with a 204 response confirming successful receipt. I then unzipped the archive and opened one file to verify the contents were intact and readable. HTTP is effective for exfiltration because POST traffic blends in with normal web activity and is rarely blocked outright by firewalls.
 
-https://drive.google.com/file/d/1cIszp2n07vSE3xWjHvJrEpQIagSW8JQy/view?usp=drive_link
+https://drive.google.com/file/d/1s6au-IuaD9MB8qOfBAIEAUlsfpI9Rjhd/view?usp=sharing
