@@ -59,3 +59,19 @@ Using a non-default port is important because port 4444 is one of the most well-
 The most valuable enumeration command for lateral movement was hashdump because it provided NTLM hashes that can be used to authenticate to other systems through pass-the-hash attacks without needing to crack them first. Combined with arp and route showing reachable hosts and networks, hashdump provides the keys needed to continue moving laterally across the environment.
 
 The getuid output showing NT AUTHORITY\SYSTEM confirms the stolen credential attack was successful because it proves that authenticating as champuser via PSExec resulted in the highest privilege level on the target. This demonstrates that the stolen credentials provided complete compromise of the machine, not just limited user access.
+
+Task 4: RDP as Initial Access
+
+https://drive.google.com/file/d/19wajJ6NtMj14Z6ke8U1owpINJvtfzwLU/view?usp=sharing
+
+To enable RDP on the Windows VM I added the fDenyTSConnections registry key via cmd and set it to 0, then verified RDP was listening on port 3389 using netstat. From my Kali attack VM I used xfreerdp3 to connect to the Windows VM using the compromised champuser credentials, bypassing NLA authentication with the /sec:nla and /cert:ignore flags. Once connected I had full graphical interactive access to the Windows desktop, demonstrating how an attacker with stolen credentials can gain hands-on keyboard access to a target system.
+
+MITRE ATT&CK technique: T1021.001, Remote Services: Remote Desktop Protocol.
+
+RDP differs from a Meterpreter session in that it provides a full graphical desktop environment where the attacker can interact with the system exactly as a legitimate user would, including running GUI applications, browsing files visually, and interacting with any graphical software. Meterpreter provides a command-line interface with powerful post-exploitation capabilities but requires knowledge of specific commands and lacks the visual context of a full desktop. RDP sessions also appear more like legitimate remote administration activity whereas Meterpreter sessions involve a backdoor process running on the target.
+
+RDP is preferred by attackers who want to interact with a graphical environment because it provides full visual access to the desktop, allowing them to use any application the victim has installed without needing to know command-line equivalents. This is particularly valuable for accessing internal web applications, database management tools, or any software that lacks a command-line interface. Groups like Scattered Spider and LAPSUS$ have used RDP specifically because it allows them to operate as if they were sitting at the victim's machine.
+
+Network monitoring indicators that would suggest unauthorized RDP access include connections to port 3389 from unexpected source IPs especially external addresses, multiple failed authentication attempts before a successful login suggesting credential stuffing, RDP sessions outside of normal business hours, and logins from geographic locations inconsistent with the organization's user base. Event log entries for EventID 4624 with logon type 10 indicate a successful remote interactive logon via RDP.
+
+Organizations can restrict RDP access by disabling it entirely on systems that do not require it, limiting RDP access through firewall rules to only allow connections from specific trusted IP addresses or VPN ranges, requiring multi-factor authentication for all RDP sessions, using a jump server or bastion host as the only entry point for remote administration, and monitoring RDP logs for anomalous activity.
