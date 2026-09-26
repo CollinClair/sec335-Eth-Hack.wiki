@@ -33,3 +33,29 @@ Antivirus software struggles to detect backdoored executables because the malici
 An attacker could distribute a backdoored executable at scale through several methods. The most effective is a supply chain attack where the attacker compromises the official download source or a mirror site and replaces the legitimate installer with the backdoored version, meaning anyone downloading the software receives the malicious copy without any indication something is wrong. Attackers can also distribute backdoored executables through phishing emails, fake software crack or keygen sites, torrent files, and malicious ads that redirect users to spoofed download pages.
 
 The risk of using unsigned or unverified software from third party sources is significant because there is no way to verify the integrity of the file without checking its cryptographic signature against the developer's published signature. A legitimate developer signs their software with a certificate tied to their identity, meaning any modification to the binary after signing invalidates the signature. Software downloaded from unofficial mirrors, torrent sites, or any source other than the official vendor should always be treated as potentially compromised.
+
+Task 3: Credential-Based Lateral Movement with PSExec
+
+<img width="1402" height="779" alt="Screenshot 2026-09-26 104318" src="https://github.com/user-attachments/assets/992bfd4d-d10e-462a-909a-35ba443b3252" />
+
+<img width="1391" height="762" alt="Screenshot 2026-09-26 104343" src="https://github.com/user-attachments/assets/85b30a9f-bc60-4370-9358-bf3f87e9a413" />
+
+
+
+https://drive.google.com/file/d/1LgRUd_9f5Gn8pubhydufpXYW5D-3iHcd/view?usp=sharing
+
+https://drive.google.com/file/d/1wV4sfXWFSsBc1wSPezaDMy4J0cdBtxFw/view?usp=sharing
+
+To establish lateral movement I used Metasploit's PSExec module which leverages SMB authentication to deploy a Meterpreter session using stolen credentials. I configured the module with the target IP 10.0.17.64, the champuser credentials, and a windows/x64/meterpreter/reverse_https payload over port 8443 to blend with normal HTTPS traffic. I set the target to Native upload mode to bypass Defender's cloud protection and executed the module, which authenticated over SMB, uploaded and executed a payload on the target, and opened a Meterpreter session running as NT AUTHORITY\SYSTEM.
+
+MITRE ATT&CK technique for PSExec lateral movement: T1021.002, Remote Services: SMB/Windows Admin Shares. MITRE ATT&CK techniques for enumeration: T1016 for network configuration discovery, T1057 for process discovery, T1049 for network connections, T1003.002 for credential dumping via SAM.
+
+getuid revealed the session was running as NT AUTHORITY\SYSTEM, confirming the stolen credentials were sufficient to gain the highest privilege level on the target through PSExec's service-based execution mechanism. ipconfig revealed the target's network interfaces and IP addressing, which is critical for understanding the network topology and planning further lateral movement. sysinfo revealed the hostname, OS version, and architecture, informing which additional exploits or tools would be compatible with the target. ps revealed all running processes including their PIDs and user context, useful for identifying security tools and finding processes to migrate into. netstat -an revealed all active connections and listening ports, showing which services are running and what other systems the target is communicating with. hashdump extracted the NTLM password hashes for all local accounts from the SAM database, which can be cracked offline or used directly in pass-the-hash attacks against other systems. arp revealed the ARP cache showing recently contacted hosts, giving a list of live targets on the local network without needing a noisy scan. route revealed the routing table showing which networks the target can reach, identifying additional segments accessible through the compromised host. pwd revealed the current working directory, helping orient further file system enumeration or data exfiltration.
+
+Reverse HTTPS is preferable over reverse TCP because HTTPS traffic blends in with normal encrypted web browsing and most organizations allow it outbound by default. Network monitoring tools are less likely to flag it as suspicious, and the encryption makes it harder for security tools to inspect the payload contents.
+
+Using a non-default port is important because port 4444 is one of the most well-known indicators of Metasploit activity. Intrusion detection systems often have rules specifically alerting on port 4444 traffic, so using 8443 makes the connection far less likely to trigger those signature-based detections.
+
+The most valuable enumeration command for lateral movement was hashdump because it provided NTLM hashes that can be used to authenticate to other systems through pass-the-hash attacks without needing to crack them first. Combined with arp and route showing reachable hosts and networks, hashdump provides the keys needed to continue moving laterally across the environment.
+
+The getuid output showing NT AUTHORITY\SYSTEM confirms the stolen credential attack was successful because it proves that authenticating as champuser via PSExec resulted in the highest privilege level on the target. This demonstrates that the stolen credentials provided complete compromise of the machine, not just limited user access.
