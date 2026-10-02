@@ -59,3 +59,51 @@ The sessions table fields are defined as follows. Id is the unique numeric ident
 
 
 Server username: DESKTOP-64LA2VE\champuser confirms the session is running as a standard user with no administrative privileges, satisfying the Phase 1 constraint.
+
+## Phase 2: Host Enumeration and Data Staging
+
+### Meterpreter Module Results
+
+| Module | Command | Key Findings |
+| :--- | :--- | :--- |
+| sysinfo | `sysinfo` | DESKTOP-64LA2VE, Windows 10 1809 (Build 17763), x64, WORKGROUP domain, 2 logged on users |
+| getprivs | `getprivs` | SeImpersonatePrivilege and SeDebugPrivilege present, indicating potential for privilege escalation |
+| ps | `ps` | Multiple svchost.exe processes running as NT AUTHORITY\SYSTEM; chrome.exe and sihost.exe running as champuser |
+| local_exploit_suggester | `run post/multi/recon/local_exploit_suggester` | 17+ confirmed vulnerable exploits including always_install_elevated, cve_2022_21882_win32k, ms16_032, and spoolfool_privesc |
+| arp | `arp` | Three hosts on the local network: 10.0.17.2, 10.0.17.46, and 10.0.17.64 |
+
+<img width="674" height="131" alt="Screenshot 2026-10-02 110019" src="https://github.com/user-attachments/assets/081dc28e-a466-4180-b783-0932f35a0f6b" />
+
+<img width="667" height="515" alt="Screenshot 2026-10-02 110026" src="https://github.com/user-attachments/assets/9033320f-ac83-4600-97e9-62fb3a798d7a" />
+
+<img width="1248" height="712" alt="Screenshot 2026-10-02 110035" src="https://github.com/user-attachments/assets/1e3a9b95-16b5-41d4-a411-50c08ff6d60b" />
+<img width="1322" height="656" alt="Screenshot 2026-10-02 110216" src="https://github.com/user-attachments/assets/d13956f6-60f0-4924-b72c-45379c670820" />
+<img width="1325" height="722" alt="Screenshot 2026-10-02 110225" src="https://github.com/user-attachments/assets/4aad4a3c-5a23-4d25-a66f-a8a98ef3572a" />
+<img width="1330" height="666" alt="Screenshot 2026-10-02 110233" src="https://github.com/user-attachments/assets/fa4613c4-672d-4ef1-a549-9605fc7aeb41" />
+
+<img width="809" height="145" alt="Screenshot 2026-10-02 110243" src="https://github.com/user-attachments/assets/15bc21ec-cf96-4677-b74e-55b26d2dace4" />
+
+
+
+### Custom Enumeration Script
+
+sysenum.bat was downloaded from the Lab 3 repository and uploaded to C:\Users\Public\ via Meterpreter's upload command. The script runs 17 LOLBin enumeration commands covering user accounts, running services, network connections, firewall state, scheduled tasks, registry services, and ARP cache, redirecting each command's output to a numbered text file in C:\temp. The combined output was consolidated into enum_output.txt for staging.
+
+<img width="877" height="70" alt="Screenshot 2026-10-02 112450" src="https://github.com/user-attachments/assets/7bc49c9b-8917-48d9-b45a-d0174afd2f72" />
+
+
+<img width="1198" height="661" alt="Screenshot 2026-10-02 112725" src="https://github.com/user-attachments/assets/689ce8bd-d4f3-4e46-89e6-425bd1d670ce" />
+
+
+### Staging and Compression
+
+<img width="738" height="358" alt="Screenshot 2026-10-02 112702" src="https://github.com/user-attachments/assets/e028387c-73bf-4b3b-9605-4b76ed3256af" />
+
+
+All enumeration output was compressed using PowerShell's native Compress-Archive cmdlet:
+
+```powershell
+powershell Compress-Archive -Path C:\Users\Public\enum_output.txt -DestinationPath C:\Users\Public\staged.zip
+```
+<img width="613" height="276" alt="Screenshot 2026-10-02 112823" src="https://github.com/user-attachments/assets/4c97f1a1-2c04-4e9e-838b-f5b4f0622744" />
+
