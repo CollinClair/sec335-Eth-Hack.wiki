@@ -141,4 +141,36 @@ cat /tmp/extracted/enum_output.txt
 <img width="644" height="161" alt="Screenshot 2026-10-02 114337" src="https://github.com/user-attachments/assets/cef3425b-9df9-4184-b995-cafae60a8f6c" />
 <img width="639" height="636" alt="Screenshot 2026-10-02 114341" src="https://github.com/user-attachments/assets/271384f0-6d7b-45e9-889f-c049d1cc84c4" />
 
+## Phase 4: Local Privilege Escalation
 
+### Vulnerability Selected
+exploit/windows/local/always_install_elevated
+
+### CVE
+No single CVE — this is a Windows misconfiguration where the AlwaysInstallElevated registry keys are set to 1 in both HKLM and HKCU, instructing Windows Installer to run all .msi packages with SYSTEM privileges regardless of the installing user's privilege level.
+
+### Root Cause
+The AlwaysInstallElevated policy is a Group Policy setting intended for managed enterprise environments where users need to install software without admin rights. When enabled in both registry hives simultaneously, any user including a standard user like champuser can install a malicious MSI package that executes arbitrary code as SYSTEM. There is no integrity check or privilege validation on the installer process.
+
+### Exploit Mechanism
+Metasploit's always_install_elevated module generates a malicious .msi payload and delivers it to the target. Windows Installer executes it automatically under SYSTEM context due to the misconfigured policy, spawning a reverse Meterpreter shell back to the C2 at SYSTEM privilege level.
+
+### Link to Phase 2 Enumeration
+The local_exploit_suggester module run in Phase 2 identified always_install_elevated as confirmed vulnerable on this target. This directly informed the selection of this exploit vector without requiring any additional scanning.
+
+### Verification
+
+<img width="958" height="381" alt="Screenshot 2026-10-02 114829" src="https://github.com/user-attachments/assets/35aa3971-46c1-4d9f-a3c1-dc54dfdbb625" />
+
+
+### Volume Shadow Copy Proof
+
+Shadow copy created via WMI through the SYSTEM session:
+
+```cmd
+powershell -command "(Get-WmiObject -List Win32_ShadowCopy).Create('C:\','ClientAccessible')"
+vssadmin List Shadows
+```
+
+<img width="1204" height="310" alt="Screenshot 2026-10-02 115402" src="https://github.com/user-attachments/assets/365543e3-2186-4b64-9160-07f05650a070" />
+<img width="955" height="294" alt="Screenshot 2026-10-02 115449" src="https://github.com/user-attachments/assets/20b29761-30c9-4285-94ab-619df31ab6e9" />
