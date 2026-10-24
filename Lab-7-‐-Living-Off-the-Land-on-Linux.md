@@ -355,3 +355,53 @@ sudo lsof -nP 2>/dev/null | grep deleted > /tmp/enumeration/32_open_files.txt
 This lists files that are currently open by running processes but have been deleted from the filesystem. An attacker uses this to find sensitive files that were deleted but are still being read by a process, recover file descriptors from memory, and identify temporary files that may contain credentials or configuration data that the owner thought was gone.
 
 MITRE ATT&CK: T1083 (File and Directory Discovery)
+
+Additional Command 1 — Block Device Listing
+bash
+lsblk
+
+<img width="376" height="145" alt="Screenshot 2026-10-24 115939" src="https://github.com/user-attachments/assets/80f90ce5-d4ca-44c0-9d17-47edb871e8e9" />
+
+Lists all block devices including disks, partitions, and their mount points in a tree format. An attacker uses this to identify additional storage devices that may not be mounted, find USB drives or external media that could contain sensitive data, and map out the full storage layout of the target system without needing root access.
+
+MITRE ATT&CK: T1082 (System Information Discovery)
+
+Additional Command 2 — Login History
+bash
+last
+
+<img width="658" height="101" alt="Screenshot 2026-10-24 115943" src="https://github.com/user-attachments/assets/1d665f50-296a-4b81-b525-79d87adcec83" />
+
+Shows a full history of user logins, logouts, reboots, and the source IP of remote sessions pulled from /var/log/wtmp. An attacker uses this to understand usage patterns, identify other accounts that regularly access the system, find remote IP addresses of administrators to target, and determine when the system is least likely to have active users.
+
+MITRE ATT&CK: T1033 (System Owner/User Discovery)
+
+Additional Command 3 — Routing Table
+bash
+netstat -rn
+
+<img width="719" height="117" alt="Screenshot 2026-10-24 115949" src="https://github.com/user-attachments/assets/085789b0-984c-4eeb-911e-20a5bf86da11" />
+
+Displays the kernel routing table showing all network routes, gateways, and interfaces. An attacker uses this to map internal network subnets reachable from the host, identify pivot points for lateral movement, and find routes to otherwise isolated network segments that may not be visible from outside the host.
+
+MITRE ATT&CK: T1016 (System Network Configuration Discovery)
+
+Additional Command 4 — Kernel ARP Table via /proc
+bash
+cat /proc/net/arp
+
+<img width="731" height="114" alt="Screenshot 2026-10-24 115958" src="https://github.com/user-attachments/assets/81218fa8-cae1-47bc-9e1a-b83df4c242fd" />
+
+Reads the ARP cache directly from the kernel’s proc filesystem without invoking any external binary. An attacker uses this as a stealthier alternative to ip neigh or arp since it reads a virtual file rather than spawning a process, making it harder to detect in environments that monitor process execution for suspicious commands.
+
+MITRE ATT&CK: T1016 (System Network Configuration Discovery)
+
+Additional Command 5 — Scripts and Config Files in Home Directories
+bash
+find /home -name "*.sh" -o -name "*.py" -o -name "*.conf" 2>/dev/null
+
+<img width="819" height="186" alt="Screenshot 2026-10-24 120020" src="https://github.com/user-attachments/assets/e7a4719f-d9a2-4d69-9402-b9d077edd393" />
+
+Searches all home directories for shell scripts, Python scripts, and configuration files. An attacker uses this to find automation scripts that may contain hardcoded credentials, configuration files with API keys or database passwords, and custom scripts that reveal internal infrastructure details or provide a path to privilege escalation.
+
+MITRE ATT&CK: T1552.001 (Unsecured Credentials: Credentials in Files)
