@@ -1,3 +1,5 @@
+
+
 Task 1: Enumeration
 
 All output files saved to /tmp/enumeration/ on the Kali host (champuser@kali).
