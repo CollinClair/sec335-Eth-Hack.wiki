@@ -356,6 +356,9 @@ This lists files that are currently open by running processes but have been dele
 
 MITRE ATT&CK: T1083 (File and Directory Discovery)
 
+Additional Research — 5 Additional LOLBin Commands
+
+
 Additional Command 1 — Block Device Listing
 bash
 lsblk
