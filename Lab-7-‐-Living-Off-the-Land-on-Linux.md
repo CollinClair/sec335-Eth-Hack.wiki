@@ -225,3 +225,133 @@ ps aux | grep -E 'falco|crowdstrike|sentinel|cylance|carbon|splunk|osquery|wazuh
 This searches running processes for known security tools, EDR agents, and monitoring software. An attacker uses this to understand what defenses are in place before proceeding further, and to decide whether to operate more carefully or attempt to disable any detection tools that are running.
 
 MITRE ATT&CK: T1518.001 (Software Discovery: Security Software Discovery)
+
+Command 21 — Installed Software Package Inventory
+bash
+dpkg -l > /tmp/enumeration/21_installed_packages.txt
+
+<img width="1425" height="775" alt="Screenshot 2026-10-24 105618" src="https://github.com/user-attachments/assets/43a1825f-9805-427e-afb3-a86df993a318" />
+
+
+This lists every package installed on the system along with its version number and a short description. An attacker uses this to identify outdated software with known CVEs, find offensive tools already installed on the host, and understand what the system is used for based on what is installed.
+
+MITRE ATT&CK: T1518 (Software Discovery)
+
+Command 22 — Kernel Version and Build Information
+bash
+uname -r && cat /proc/version > /tmp/enumeration/22_kernel_version.txt
+
+<img width="1398" height="245" alt="Screenshot 2026-10-24 105659" src="https://github.com/user-attachments/assets/b93fe3c7-a880-4edd-aa38-7929afd4b4c2" />
+
+
+This reveals the exact kernel version and build string. An attacker uses this to search for known kernel exploits specific to that version, particularly local privilege escalation vulnerabilities that can take a standard user account to root without needing any credentials.
+
+MITRE ATT&CK: T1082 (System Information Discovery)
+
+Command 23 — Mounted Filesystems and Disk Space
+bash
+df -h && mount > /tmp/enumeration/23_mounted_filesystems.txt
+
+<img width="1388" height="737" alt="Screenshot 2026-10-24 105741" src="https://github.com/user-attachments/assets/3e34ef48-d498-4229-b05f-fee7f00afeec" />
+
+
+This shows all mounted filesystems, their sizes, usage, and mount options. An attacker uses this to find NFS mounts from other hosts, identify filesystems mounted with insecure options like nosuid or noexec being absent, and locate large storage volumes that may contain valuable data worth exfiltrating.
+
+MITRE ATT&CK: T1082 (System Information Discovery)
+
+Command 24 — SSH Keys and Configuration
+bash
+find / -name "authorized_keys" -o -name "id_rsa" -o -name "id_rsa.pub" 2>/dev/null > /tmp/enumeration/24_ssh_keys.txt && cat /etc/ssh/sshd_config >> /tmp/enumeration/24_ssh_keys.txt
+
+<img width="1349" height="760" alt="Screenshot 2026-10-24 110312" src="https://github.com/user-attachments/assets/01eb5148-fafa-4867-affa-16a6eb2432e9" />
+
+
+This searches the filesystem for SSH private keys and authorized_keys files, then appends the SSH server configuration. No SSH keys were found on this host. The sshd_config was captured as a second append command since the initial find produced no results. An attacker finding private keys can use them to authenticate to other systems without a password, while the server config reveals whether root login is permitted or password authentication is enabled.
+
+MITRE ATT&CK: T1552.004 (Unsecured Credentials: Private Keys)
+
+Command 25 — Password Hash Store
+bash
+ls -la /etc/shadow > /tmp/enumeration/25_password_hashes.txt
+
+<img width="1054" height="122" alt="Screenshot 2026-10-24 110427" src="https://github.com/user-attachments/assets/0a528ca4-e8ca-41ee-9e48-1939d74e0dfd" />
+
+
+The output shows /etc/shadow is owned by root and readable only by root and the shadow group, with permissions of -rw-r-----. As a standard user, champuser cannot read the actual password hashes. An attacker notes this and would need to escalate privileges first before attempting to extract and crack the hashes offline.
+
+MITRE ATT&CK: T1003.008 (OS Credential Dumping: /etc/passwd and /etc/shadow)
+
+Command 26 — Authentication Events and Failed Logins
+bash
+sudo journalctl -u ssh --since "1 week ago" | grep -i "failed\|invalid" | tail -20 > /tmp/enumeration/26_auth_events.txt
+
+<img width="1166" height="168" alt="Screenshot 2026-10-24 110612" src="https://github.com/user-attachments/assets/4a139ef8-6616-4e57-89b5-204d7cf15f26" />
+
+
+This queries the systemd journal for failed SSH authentication events from the past week. Kali uses journald rather than traditional log files so /var/log/auth.log does not exist on this system. The empty output indicates no failed SSH login attempts were recorded in the past week, which tells an attacker that SSH brute force activity has not been occurring against this host.
+
+MITRE ATT&CK: T1110 (Brute Force)
+
+Command 27 — Running Containers and Docker Socket
+bash
+docker ps 2>/dev/null > /tmp/enumeration/27_containers.txt && ls -la /var/run/docker.sock 2>/dev/null >> /tmp/enumeration/27_containers.txt
+
+<img width="1399" height="121" alt="Screenshot 2026-10-24 110714" src="https://github.com/user-attachments/assets/497a78ce-e698-45a7-bbbf-09228a4178f2" />
+
+
+This checks for running containers and the presence of the Docker socket. The empty output confirms Docker is not running and the socket does not exist on this host. An attacker checks this because access to the Docker socket is equivalent to root access — it can be used to mount the host filesystem inside a container and escape any restrictions on the current account.
+
+MITRE ATT&CK: T1611 (Escape to Host)
+
+Command 28 — SELinux and AppArmor Status
+bash
+sestatus 2>/dev/null > /tmp/enumeration/28_selinux_apparmor.txt && apparmor_status 2>/dev/null >> /tmp/enumeration/28_selinux_apparmor.txt
+
+<img width="1227" height="197" alt="Screenshot 2026-10-24 111026" src="https://github.com/user-attachments/assets/7c1bdaf8-adfa-4f20-beea-6a30eaaec708" />
+
+
+This checks whether SELinux or AppArmor mandatory access control frameworks are active. The output showed that SELinux is not installed and AppArmor prompted for installation, confirming neither MAC framework is enforcing any policies on this host. An attacker finding no MAC enforcement can move, read, and write files without the additional restrictions these systems impose.
+
+MITRE ATT&CK: T1518.001 (Software Discovery: Security Software Discovery)
+
+Command 29 — Exported NFS Shares
+bash
+showmount -e localhost 2>/dev/null > /tmp/enumeration/29_nfs_shares.txt
+
+<img width="851" height="179" alt="Screenshot 2026-10-24 111351" src="https://github.com/user-attachments/assets/c15c35c4-fd7f-4259-a655-5b7c3c802efe" />
+
+
+This queries the local NFS server for any exported shares. The empty output confirms no NFS shares are configured on this host. An attacker checks for NFS exports because shares configured with no_root_squash allow a remote root user to access files as root, and world-readable exports may expose sensitive data to anyone on the network.
+
+MITRE ATT&CK: T1135 (Network Share Discovery)
+
+Command 30 — Hostname and Domain Membership
+bash
+hostname -f > /tmp/enumeration/30_hostname.txt && cat /etc/hosts >> /tmp/enumeration/30_hostname.txt
+
+<img width="954" height="271" alt="Screenshot 2026-10-24 111837" src="https://github.com/user-attachments/assets/3c3c560a-8ee4-4b9e-bd7a-97a2975e8e92" />
+
+The hostname is kali. The FQDN lookup failed due to a DNS resolution issue on this host, which was consistent throughout the lab session. The /etc/hosts file was captured to show static name mappings. An attacker uses this to understand the host’s identity within the network, determine whether it is domain-joined, and identify other hosts referenced in the local hosts file.
+
+MITRE ATT&CK: T1082 (System Information Discovery)
+
+Command 31 — World-Writable Files and Directories
+bash
+find /tmp /var/tmp /usr/share -perm -0002 -type f 2>/dev/null > /tmp/enumeration/31_world_writable.txt
+
+<img width="956" height="147" alt="Screenshot 2026-10-24 111925" src="https://github.com/user-attachments/assets/40630a1c-5ecc-45f2-9cab-9909ac3f8ce9" />
+
+This searches common staging directories for files that any user can write to. The empty output means no world-writable files were found in those locations. An attacker looks for these because a world-writable script or binary that runs as root or another privileged user is a straightforward privilege escalation path.
+
+MITRE ATT&CK: T1222.002 (File and Directory Permissions Modification: Linux and Mac File and Directory Permissions Modification)
+
+Command 32 — Files Opened by Running Processes
+bash
+sudo lsof -nP 2>/dev/null | grep deleted > /tmp/enumeration/32_open_files.txt
+
+
+<img width="1309" height="715" alt="Screenshot 2026-10-24 112007" src="https://github.com/user-attachments/assets/6e29fdc6-2752-4d95-bd15-02f5e16d7b4d" />
+
+This lists files that are currently open by running processes but have been deleted from the filesystem. An attacker uses this to find sensitive files that were deleted but are still being read by a process, recover file descriptors from memory, and identify temporary files that may contain credentials or configuration data that the owner thought was gone.
+
+MITRE ATT&CK: T1083 (File and Directory Discovery)
