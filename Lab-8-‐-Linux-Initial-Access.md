@@ -41,7 +41,7 @@ pwd | Y | Shows current working directory
 
 <p dir="ltr"><strong>Video — .deb install and RAT callback:</strong></p>
 
-<p dir="ltr">[https://drive.google.com/file/d/147x4vk7yOJ5SKkCxJGk8iJIHBrMdfJ8W/view?usp=sharing]</p>
+<p dir="ltr">https://drive.google.com/file/d/147x4vk7yOJ5SKkCxJGk8iJIHBrMdfJ8W/view?usp=sharing</p>
 
 <hr>
 <h2 dir="ltr">Lesson 4 — Stolen Credentials: ssh_login</h2>
